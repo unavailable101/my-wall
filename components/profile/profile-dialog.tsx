@@ -1,0 +1,77 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import { ProfileAvatar } from "@/components/profile/avatar";
+import { ProfileDetails } from "@/components/profile/profile-panel";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { readPhoto } from "@/lib/wall/local-wall";
+import { ACCEPTED_IMAGES, WALL_OWNER_NAME, type PublicProfile } from "@/lib/wall/model";
+import { usePhotos } from "@/lib/wall/use-photo";
+
+export function ProfileDialog({ profile, editingAvatar, close, restoreFocus, onSave }: {
+  profile: PublicProfile;
+  editingAvatar: boolean;
+  close: () => void;
+  restoreFocus: (event: Event) => void;
+  onSave: (avatarUrl: string) => Promise<void>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { photos: [selection], select } = usePhotos("avatar");
+  const pending = useRef(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending.current || !selection) return;
+
+    pending.current = true;
+    setSaving(true);
+    setError(null);
+
+    try {
+      await onSave(await readPhoto(selection.file));
+      close();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "The profile picture could not be saved.");
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !pending.current) close(); }}>
+      <DialogContent onCloseAutoFocus={restoreFocus}>
+        <DialogTitle>{editingAvatar ? "Change profile picture" : WALL_OWNER_NAME}</DialogTitle>
+        <DialogDescription className={editingAvatar ? undefined : "sr-only"}>{editingAvatar ? "Changes are saved in this browser." : "Wall profile"}</DialogDescription>
+        {editingAvatar ? (
+          <form onSubmit={save} className="space-y-4">
+            <fieldset disabled={saving} className="flex flex-wrap items-center gap-3.5">
+              <ProfileAvatar size={144} src={selection?.url ?? profile.avatarUrl} alt="Square profile picture preview" />
+              <div className="space-y-2">
+                <Button type="button" variant="outline" onClick={() => fileInput.current?.click()}>Choose photo</Button>
+                <p className="text-xs text-muted-foreground">JPEG, PNG, or WebP · up to 2 MB</p>
+              </div>
+              <input ref={fileInput} type="file" accept={ACCEPTED_IMAGES} aria-label="Profile photo" hidden onChange={(event) => {
+                if (event.target.files?.length) setError(select(event.target.files));
+                event.target.value = "";
+              }} />
+            </fieldset>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={close} disabled={saving}>Cancel</Button>
+              <Button type="submit" disabled={saving || !selection}>{saving ? "Saving…" : "Save changes"}</Button>
+            </div>
+          </form>
+        ) : (
+          <div className="flex flex-wrap items-start gap-5">
+            <ProfileAvatar size={144} src={profile.avatarUrl} alt={`Profile picture of ${WALL_OWNER_NAME}`} />
+            <div className="min-w-28 flex-1 pt-1"><ProfileDetails /></div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

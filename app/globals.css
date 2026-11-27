@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --page: #e9edf5;
+  --background: #fff;
+  --foreground: #233247;
+  --heading: #182e50;
+  --header: #34578b;
+  --header-edge: #254571;
+  --primary: #365b93;
+  --primary-foreground: #fff;
+  --primary-hover: #2d4d7d;
+  --primary-active: #24406b;
+  --muted-foreground: #52647c;
+  --surface: #f4f6fa;
+  --accent: #eaf0f8;
+  --border: #cad5e5;
+  --input: #9aaec9;
+  --ring: #345f9f;
+  --skeleton: #e1e8f3;
+  --destructive: #a42c37;
+}
+
+@theme inline {
+  --font-sans: Arial, Helvetica, sans-serif;
+  --color-page: var(--page);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-heading: var(--heading);
+  --color-header: var(--header);
+  --color-header-edge: var(--header-edge);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-surface: var(--surface);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-skeleton: var(--skeleton);
+  --color-destructive: var(--destructive);
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+textarea,
+input {
+  caret-color: var(--primary);
+}
+
+::selection {
+  color: var(--heading);
+  background: #d1e2fa;
+}
+
+.section-bar {
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent);
+  color: var(--heading);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 700;
+}
+
+@media (min-width: 640px) {
+  .section-bar {
+    padding-inline: 1rem;
+  }
+}
+
