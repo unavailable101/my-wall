@@ -4,8 +4,7 @@ import { ProfileAvatar } from "@/components/profile/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PostPhotos } from "@/components/wall/post-photos";
 import { cn } from "@/lib/utils";
-import type { LocalWall } from "@/lib/wall/local-wall";
-import type { PostRow, ProfileRow } from "@/lib/wall/model";
+import type { PostRow, ProfileRow, WallSnapshot } from "@/lib/wall/model";
 
 const postDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -53,7 +52,7 @@ function PostSkeletons() {
 }
 
 export function WallFeed({ wall, loading, error, openProfile }: {
-  wall?: LocalWall;
+  wall?: WallSnapshot;
   loading: boolean;
   error: boolean;
   openProfile: (opener: HTMLElement) => void;
@@ -74,7 +73,7 @@ export function WallFeed({ wall, loading, error, openProfile }: {
               photos={post.image_paths
                 .map((path) => wall.imageUrlsByPath[path])
                 .filter((url) => url !== undefined)}
-              profile={post.user_id === wall.profile.user_id ? wall.profile : undefined}
+              profile={wall.profile && post.user_id === wall.profile.user_id ? wall.profile : undefined}
               openProfile={openProfile}
             />
           ))}

@@ -1,21 +1,21 @@
 import {
-  ANONYMOUS_USER_ID, countCharacters, POST_LIMIT, POST_PHOTO_LIMIT, WALL_OWNER_NAME,
-  type PostDraft, type PostInsert, type PostRow, type ProfileRow,
+  ANONYMOUS_USER_ID, countCharacters, POST_LIMIT, POST_PHOTO_LIMIT, validateProfileDetails,
+  type PostDraft, type PostInsert, type PostRow, type ProfileRow, type ProfileSetupInput,
+  type WallSnapshot, type WallStorage,
 } from "./model";
 
-type WallDetails = {
-  profile: ProfileRow;
-};
+type PendingProfile = Pick<ProfileRow, "user_id" | "avatar_url">;
+type WallDetails =
+  | { profile: PendingProfile; profileSetup?: never }
+  | { profile: ProfileRow; profileSetup: { publicSharingAgreedAt: string | null } };
 
 type PostImage = { path: string; dataUrl: string };
 
-export type LocalWall = WallDetails & {
-  posts: PostRow[];
-  imageUrlsByPath: Partial<Record<string, string>>;
-};
-
 type LegacyPostRow = Omit<PostRow, "image_paths">;
-type LegacyWallDetails = WallDetails & { photoUrlsByPostId: Partial<Record<string, string[]>> };
+type LegacyWallDetails = {
+  profile: PendingProfile;
+  photoUrlsByPostId: Partial<Record<string, string[]>>;
+};
 
 type LegacyWallV1 = {
   posts: (PostDraft & { createdAt: string; imageUrl?: string })[];
@@ -25,18 +25,12 @@ type LegacyWallV1 = {
 export const WALL_CHANNEL = "my-wall-updates";
 const POST_IMAGES_STORE = "post-images";
 
-function createProfile(avatarUrl: string | null = null): ProfileRow {
-  return {
-    user_id: crypto.randomUUID(),
-    name: WALL_OWNER_NAME,
-    info: null,
-    avatar_url: avatarUrl,
-    created_at: null,
-  };
+function createPendingProfile(avatarUrl: string | null = null): PendingProfile {
+  return { user_id: crypto.randomUUID(), avatar_url: avatarUrl };
 }
 
 function migrateLegacyWall(previous?: LegacyWallV1): LegacyWallDetails & { posts: LegacyPostRow[] } {
-  const profile = createProfile(previous?.profile.avatarUrl);
+  const profile = createPendingProfile(previous?.profile.avatarUrl);
   const photoUrlsByPostId: LegacyWallDetails["photoUrlsByPostId"] = {};
   const posts = (previous?.posts ?? []).map((post): LegacyPostRow => {
     const id = crypto.randomUUID();
@@ -74,7 +68,7 @@ function openWall() {
         : transaction.objectStore("posts");
       const images = database.createObjectStore(POST_IMAGES_STORE, { keyPath: "path" });
       if (oldVersion === 0) {
-        database.createObjectStore("wall").put({ profile: createProfile() }, "current");
+        database.createObjectStore("wall").put({ profile: createPendingProfile() }, "current");
         return;
       }
 
@@ -129,13 +123,8 @@ async function transact<T>(
   }
 }
 
-function updateDetails(store: IDBObjectStore, update: (details: WallDetails) => WallDetails) {
-  const request = store.get("current");
-  request.onsuccess = () => store.put(update(request.result), "current");
-}
-
-export function readWall() {
-  return transact<LocalWall>(["posts", "wall", POST_IMAGES_STORE], "readonly", (transaction, setResult) => {
+function readWall() {
+  return transact<WallSnapshot>(["posts", "wall", POST_IMAGES_STORE], "readonly", (transaction, setResult) => {
     const rows = transaction.objectStore("posts").getAll();
     const details = transaction.objectStore("wall").get("current");
     const images = transaction.objectStore(POST_IMAGES_STORE).getAll();
@@ -148,12 +137,18 @@ export function readWall() {
       const imageUrlsByPath = Object.fromEntries(
         (images.result as PostImage[]).map(({ path, dataUrl }) => [path, dataUrl]),
       );
-      setResult({ ...details.result, posts, imageUrlsByPath });
+      const saved = details.result as WallDetails | undefined;
+      setResult({
+        profile: saved?.profileSetup ? saved.profile : null,
+        publicSharingAgreedAt: saved?.profileSetup?.publicSharingAgreedAt ?? null,
+        posts,
+        imageUrlsByPath,
+      });
     };
   });
 }
 
-export async function insertPost(input: Omit<PostInsert, "image_paths">, photoUrls: string[] = []) {
+async function insertPost(input: Omit<PostInsert, "image_paths">, photoUrls: string[] = []) {
   if (photoUrls.length > POST_PHOTO_LIMIT) {
     throw new Error(`Posts can have up to ${POST_PHOTO_LIMIT} photos.`);
   }
@@ -183,14 +178,47 @@ export async function insertPost(input: Omit<PostInsert, "image_paths">, photoUr
   });
 }
 
-export function saveWallAvatar(avatarUrl: string) {
+async function completeProfileSetup(input: ProfileSetupInput) {
+  const details = validateProfileDetails(input);
   return transact<void>(["wall"], "readwrite", (transaction) => {
-    updateDetails(transaction.objectStore("wall"), (details) => ({
-      ...details,
-      profile: { ...details.profile, avatar_url: avatarUrl },
-    }));
+    const store = transaction.objectStore("wall");
+    const request = store.get("current");
+    request.onsuccess = () => {
+      const saved = request.result as WallDetails | undefined;
+      // The read and write share a transaction so the first successful tab wins.
+      if (saved?.profileSetup) return;
+
+      const createdAt = new Date().toISOString();
+      const completed: WallDetails = {
+        profile: { ...(saved?.profile ?? createPendingProfile()), ...details, created_at: createdAt },
+        profileSetup: { publicSharingAgreedAt: input.agreesToPublicSharing ? createdAt : null },
+      };
+      store.put(completed, "current");
+    };
   });
 }
+
+function saveWallAvatar(avatarUrl: string) {
+  return transact<void>(["wall"], "readwrite", (transaction) => {
+    const store = transaction.objectStore("wall");
+    const request = store.get("current");
+    request.onsuccess = () => {
+      const saved = request.result as WallDetails | undefined;
+      if (!saved?.profileSetup) {
+        transaction.abort();
+        return;
+      }
+      store.put({ ...saved, profile: { ...saved.profile, avatar_url: avatarUrl } }, "current");
+    };
+  });
+}
+
+export const localWallStorage: WallStorage = {
+  readWall,
+  completeProfileSetup,
+  saveWallAvatar,
+  insertPost,
+};
 
 export function readPhoto(file: File) {
   return new Promise<string>((resolve, reject) => {
