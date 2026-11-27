@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 const DEFAULT_AVATAR = "/avatars/default.png";
 
 export function ProfileAvatar({ src, size = 40, alt = "", className }: {
-  src?: string;
+  src?: string | null;
   size?: number;
   alt?: string;
   className?: string;

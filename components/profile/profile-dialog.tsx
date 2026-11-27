@@ -6,11 +6,11 @@ import { ProfileDetails } from "@/components/profile/profile-panel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { readPhoto } from "@/lib/wall/local-wall";
-import { ACCEPTED_IMAGES, WALL_OWNER_NAME, type PublicProfile } from "@/lib/wall/model";
+import { ACCEPTED_IMAGES, WALL_OWNER_NAME, type ProfileRow } from "@/lib/wall/model";
 import { usePhotos } from "@/lib/wall/use-photo";
 
 export function ProfileDialog({ profile, editingAvatar, close, restoreFocus, onSave }: {
-  profile: PublicProfile;
+  profile?: ProfileRow;
   editingAvatar: boolean;
   close: () => void;
   restoreFocus: (event: Event) => void;
@@ -49,7 +49,7 @@ export function ProfileDialog({ profile, editingAvatar, close, restoreFocus, onS
         {editingAvatar ? (
           <form onSubmit={save} className="space-y-4">
             <fieldset disabled={saving} className="flex flex-wrap items-center gap-3.5">
-              <ProfileAvatar size={144} src={selection?.url ?? profile.avatarUrl} alt="Square profile picture preview" />
+              <ProfileAvatar size={144} src={selection?.url ?? profile?.avatar_url} alt="Square profile picture preview" />
               <div className="space-y-2">
                 <Button type="button" variant="outline" onClick={() => fileInput.current?.click()}>Choose photo</Button>
                 <p className="text-xs text-muted-foreground">JPEG, PNG, or WebP · up to 2 MB</p>
@@ -69,7 +69,7 @@ export function ProfileDialog({ profile, editingAvatar, close, restoreFocus, onS
           <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-start sm:gap-5 sm:text-left">
             <ProfileAvatar
               size={272}
-              src={profile.avatarUrl}
+              src={profile?.avatar_url}
               alt={`Profile picture of ${WALL_OWNER_NAME}`}
               className="w-full max-w-[min(17rem,52dvh)] self-center sm:self-start"
             />

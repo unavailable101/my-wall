@@ -8,6 +8,8 @@ const PHOTO_LIMITS = {
 export type PhotoKind = keyof typeof PHOTO_LIMITS;
 export const WALL_OWNER_NAME = "Niña Margarette";
 export const WALL_OWNER_LOCATION = "Cebu, Philippines";
+// Use this UUID when seeding the shared Anonymous author in Postgres.
+export const ANONYMOUS_USER_ID = "e54796d6-f6f6-4eb1-8f06-c3e5f40d4842";
 export type PostAs = "anonymous" | "profile";
 
 export type PostDraft = {
@@ -16,15 +18,22 @@ export type PostDraft = {
   imageUrls?: string[];
 };
 
-export type FeedPost = PostDraft & {
-  id: number;
-  createdAt: string;
-  // Single attachment on posts saved before multi-photo support.
-  imageUrl?: string;
+export type PostRow = {
+  id: string;
+  user_id: string | null;
+  body: string | null;
+  created_at: string | null;
 };
 
-export type PublicProfile = {
-  avatarUrl?: string;
+// The primary key and timestamp have defaults. The remaining columns are nullable.
+export type PostInsert = Partial<PostRow>;
+
+export type ProfileRow = {
+  user_id: string;
+  name: string;
+  info: string | null;
+  avatar_url: string | null;
+  created_at: string | null;
 };
 
 export function countCharacters(value: string) {

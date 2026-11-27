@@ -1,6 +1,6 @@
 import { ProfileAvatar } from "@/components/profile/avatar";
 import { cn } from "@/lib/utils";
-import { WALL_OWNER_LOCATION, WALL_OWNER_NAME, type PublicProfile } from "@/lib/wall/model";
+import { WALL_OWNER_LOCATION, WALL_OWNER_NAME, type ProfileRow } from "@/lib/wall/model";
 
 export function ProfileDetails() {
   return <p className="text-sm">Lives in <strong className="font-semibold">{WALL_OWNER_LOCATION}</strong></p>;
@@ -20,14 +20,14 @@ export function ProfileHeading({ openProfile, className }: {
 }
 
 export function ProfilePanel({ profile, editAvatar, openProfile }: {
-  profile: PublicProfile;
+  profile?: ProfileRow;
   editAvatar: (opener: HTMLElement) => void;
   openProfile: (opener: HTMLElement) => void;
 }) {
   return (
     <aside aria-label="Wall profile" className="grid min-w-0 items-start gap-3.5">
       <div className="max-md:grid max-md:grid-cols-[clamp(5.5rem,26vw,8rem)_minmax(0,1fr)] max-md:items-center max-md:gap-x-3.5">
-        <ProfileAvatar size={252} src={profile.avatarUrl} alt={`Profile picture of ${WALL_OWNER_NAME}`} className="w-full" />
+        <ProfileAvatar size={252} src={profile?.avatar_url} alt={`Profile picture of ${WALL_OWNER_NAME}`} className="w-full" />
         <div className="min-w-0 text-muted-foreground md:hidden">
           <ProfileHeading openProfile={openProfile} />
           <ProfileDetails />
