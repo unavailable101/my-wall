@@ -43,7 +43,7 @@ export function ProfileDialog({ profile, editingAvatar, close, restoreFocus, onS
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !pending.current) close(); }}>
-      <DialogContent onCloseAutoFocus={restoreFocus}>
+      <DialogContent className={editingAvatar ? undefined : "sm:max-w-lg"} onCloseAutoFocus={restoreFocus}>
         <DialogTitle>{editingAvatar ? "Change profile picture" : WALL_OWNER_NAME}</DialogTitle>
         <DialogDescription className={editingAvatar ? undefined : "sr-only"}>{editingAvatar ? "Changes are saved in this browser." : "Wall profile"}</DialogDescription>
         {editingAvatar ? (
@@ -66,9 +66,14 @@ export function ProfileDialog({ profile, editingAvatar, close, restoreFocus, onS
             </div>
           </form>
         ) : (
-          <div className="flex flex-wrap items-start gap-5">
-            <ProfileAvatar size={144} src={profile.avatarUrl} alt={`Profile picture of ${WALL_OWNER_NAME}`} />
-            <div className="min-w-28 flex-1 pt-1"><ProfileDetails /></div>
+          <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-start sm:gap-5 sm:text-left">
+            <ProfileAvatar
+              size={272}
+              src={profile.avatarUrl}
+              alt={`Profile picture of ${WALL_OWNER_NAME}`}
+              className="w-full max-w-[min(17rem,52dvh)] self-center sm:self-start"
+            />
+            <div className="min-w-0 sm:pt-1"><ProfileDetails /></div>
           </div>
         )}
       </DialogContent>

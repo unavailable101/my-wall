@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ProfileDialog } from "@/components/profile/profile-dialog";
-import { ProfilePanel } from "@/components/profile/profile-panel";
+import { ProfileHeading, ProfilePanel } from "@/components/profile/profile-panel";
 import { Composer } from "@/components/wall/composer";
 import { WallFeed } from "@/components/wall/feed";
-import { WALL_OWNER_NAME, type PostDraft } from "@/lib/wall/model";
+import type { PostDraft } from "@/lib/wall/model";
 import { accessWall, EMPTY_WALL, WALL_CHANNEL, type LocalWall } from "@/lib/wall/local-wall";
 
 export function Wall() {
@@ -71,17 +71,17 @@ export function Wall() {
     trigger.current = null;
   }
 
+  function openProfile(opener: HTMLElement) {
+    openDialog("view", opener);
+  }
+
   return (
-    <div className="grid items-start gap-4 md:grid-cols-[252px_minmax(0,1fr)] md:gap-5">
-      <ProfilePanel profile={wall.profile} editAvatar={(opener) => openDialog("avatar", opener)} />
+    <div className="grid items-start gap-2 md:grid-cols-[252px_minmax(0,1fr)] md:gap-5">
+      <ProfilePanel profile={wall.profile} editAvatar={(opener) => openDialog("avatar", opener)} openProfile={openProfile} />
       <div className="min-w-0 space-y-4">
-        <h1 className="text-[1.65rem] leading-tight font-bold tracking-[-0.025em] text-heading">
-          <button type="button" aria-haspopup="dialog" onClick={(event) => openDialog("view", event.currentTarget)} className="cursor-pointer text-left hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {WALL_OWNER_NAME}
-          </button>
-        </h1>
+        <ProfileHeading className="hidden md:block" openProfile={openProfile} />
         <Composer onShare={share} />
-        <WallFeed posts={wall.posts} profile={wall.profile} loading={loading} error={error} openProfile={(opener) => openDialog("view", opener)} />
+        <WallFeed posts={wall.posts} profile={wall.profile} loading={loading} error={error} openProfile={openProfile} />
       </div>
 
       {dialog && <ProfileDialog
