@@ -5,7 +5,7 @@ import { ProfileAvatar } from "@/components/profile/avatar";
 import { ProfileDetails } from "@/components/profile/profile-panel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { readPhoto } from "@/lib/wall/local-wall";
+import { readPhoto } from "@/lib/wall/read-photo";
 import { ACCEPTED_IMAGES, type ProfileRow } from "@/lib/wall/model";
 import { usePhotos } from "@/lib/wall/use-photo";
 
@@ -45,7 +45,7 @@ export function ProfileDialog({ profile, editingAvatar, close, restoreFocus, onS
     <Dialog open onOpenChange={(open) => { if (!open && !pending.current) close(); }}>
       <DialogContent className={editingAvatar ? undefined : "sm:max-w-lg"} onCloseAutoFocus={restoreFocus}>
         <DialogTitle className="[overflow-wrap:anywhere]">{editingAvatar ? "Change profile picture" : profile.name}</DialogTitle>
-        <DialogDescription className={editingAvatar ? undefined : "sr-only"}>{editingAvatar ? "Changes are saved in this browser." : "Wall profile"}</DialogDescription>
+        <DialogDescription className={editingAvatar ? undefined : "sr-only"}>{editingAvatar ? "People on the wall will see your new photo." : "Wall profile"}</DialogDescription>
         {editingAvatar ? (
           <form onSubmit={save} className="space-y-4">
             <fieldset disabled={saving} className="flex flex-wrap items-center gap-3.5">

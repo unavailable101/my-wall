@@ -49,6 +49,7 @@ export type ProfileSetupInput = ProfileDetailsInput & {
 export type WallSnapshot = {
   profile: ProfileRow | null;
   publicSharingAgreedAt: string | null;
+  profilesById?: Partial<Record<string, ProfileRow>>;
   posts: PostRow[];
   imageUrlsByPath: Partial<Record<string, string>>;
 };

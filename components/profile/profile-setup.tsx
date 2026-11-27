@@ -46,7 +46,7 @@ export function ProfileSetup({ onSave }: { onSave: (input: ProfileSetupInput) =>
       </div>
       <form onSubmit={save} className="space-y-5 p-4 sm:p-6">
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Your profile is saved in this browser. You can change your photo later. Your name and details are read-only after setup.
+          Your profile is visible to people who open the wall. You can change your photo later. Your name and details are read-only after setup.
         </p>
 
         <fieldset disabled={saving} className="min-w-0 space-y-4 disabled:opacity-70">
@@ -80,8 +80,8 @@ export function ProfileSetup({ onSave }: { onSave: (input: ProfileSetupInput) =>
           </fieldset>
 
           <label className="flex min-h-11 cursor-pointer items-start gap-3 border border-border bg-surface px-3 py-2.5 text-sm leading-relaxed">
-            <input name="public_sharing" type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
-            <span>I agree that other users may see my name and profile details if shared profiles become available.</span>
+            <input name="public_sharing" type="checkbox" required className="mt-0.5 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" />
+            <span>I agree that other users may see my name and profile details on this wall.</span>
           </label>
         </fieldset>
 

@@ -6,7 +6,7 @@ import { ImagePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { readPhoto } from "@/lib/wall/local-wall";
+import { readPhoto } from "@/lib/wall/read-photo";
 import { ACCEPTED_IMAGES, countCharacters, POST_LIMIT, POST_PHOTO_LIMIT, type PostDraft } from "@/lib/wall/model";
 import { usePhotos } from "@/lib/wall/use-photo";
 
