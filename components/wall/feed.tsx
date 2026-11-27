@@ -71,7 +71,9 @@ export function WallFeed({ wall, loading, error, openProfile }: {
             <PostItem
               key={post.id}
               post={post}
-              photos={wall.photoUrlsByPostId[post.id]}
+              photos={post.image_paths
+                .map((path) => wall.imageUrlsByPath[path])
+                .filter((url) => url !== undefined)}
               profile={post.user_id === wall.profile.user_id ? wall.profile : undefined}
               openProfile={openProfile}
             />

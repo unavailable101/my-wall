@@ -23,9 +23,10 @@ export type PostRow = {
   user_id: string | null;
   body: string | null;
   created_at: string | null;
+  image_paths: string[];
 };
 
-// The primary key and timestamp have defaults. The remaining columns are nullable.
+// The primary key, timestamp, and image paths have defaults.
 export type PostInsert = Partial<PostRow>;
 
 export type ProfileRow = {

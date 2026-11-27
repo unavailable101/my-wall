@@ -1,32 +1,44 @@
 import {
-  ANONYMOUS_USER_ID, countCharacters, POST_LIMIT, WALL_OWNER_NAME,
+  ANONYMOUS_USER_ID, countCharacters, POST_LIMIT, POST_PHOTO_LIMIT, WALL_OWNER_NAME,
   type PostDraft, type PostInsert, type PostRow, type ProfileRow,
 } from "./model";
 
 type WallDetails = {
   profile: ProfileRow;
-  photoUrlsByPostId: Partial<Record<string, string[]>>;
 };
 
-export type LocalWall = WallDetails & { posts: PostRow[] };
+type PostImage = { path: string; dataUrl: string };
 
-type LegacyWall = {
+export type LocalWall = WallDetails & {
+  posts: PostRow[];
+  imageUrlsByPath: Partial<Record<string, string>>;
+};
+
+type LegacyPostRow = Omit<PostRow, "image_paths">;
+type LegacyWallDetails = WallDetails & { photoUrlsByPostId: Partial<Record<string, string[]>> };
+
+type LegacyWallV1 = {
   posts: (PostDraft & { createdAt: string; imageUrl?: string })[];
   profile: { avatarUrl?: string };
 };
 
 export const WALL_CHANNEL = "my-wall-updates";
+const POST_IMAGES_STORE = "post-images";
 
-function migrateLegacyWall(previous?: LegacyWall): LocalWall {
-  const profile: ProfileRow = {
+function createProfile(avatarUrl: string | null = null): ProfileRow {
+  return {
     user_id: crypto.randomUUID(),
     name: WALL_OWNER_NAME,
     info: null,
-    avatar_url: previous?.profile.avatarUrl ?? null,
+    avatar_url: avatarUrl,
     created_at: null,
   };
-  const photoUrlsByPostId: LocalWall["photoUrlsByPostId"] = {};
-  const posts = (previous?.posts ?? []).map((post): PostRow => {
+}
+
+function migrateLegacyWall(previous?: LegacyWallV1): LegacyWallDetails & { posts: LegacyPostRow[] } {
+  const profile = createProfile(previous?.profile.avatarUrl);
+  const photoUrlsByPostId: LegacyWallDetails["photoUrlsByPostId"] = {};
+  const posts = (previous?.posts ?? []).map((post): LegacyPostRow => {
     const id = crypto.randomUUID();
     const photos = post.imageUrls ?? (post.imageUrl ? [post.imageUrl] : []);
     if (photos.length) photoUrlsByPostId[id] = photos;
@@ -42,25 +54,52 @@ function migrateLegacyWall(previous?: LegacyWall): LocalWall {
   return { posts, profile, photoUrlsByPostId };
 }
 
+function createPostImages(dataUrls: string[]): PostImage[] {
+  if (!dataUrls.length) return [];
+  const batchId = crypto.randomUUID();
+  return dataUrls.map((dataUrl, index) => ({
+    path: `${batchId}/${String(index + 1).padStart(2, "0")}`,
+    dataUrl,
+  }));
+}
+
 function openWall() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("my-wall", 3);
+    const request = indexedDB.open("my-wall", 4);
     request.onupgradeneeded = ({ oldVersion }) => {
-      const posts = request.result.createObjectStore("posts", { keyPath: "id" });
+      const database = request.result;
+      const transaction = request.transaction!;
+      const posts = oldVersion < 3
+        ? database.createObjectStore("posts", { keyPath: "id" })
+        : transaction.objectStore("posts");
+      const images = database.createObjectStore(POST_IMAGES_STORE, { keyPath: "path" });
       if (oldVersion === 0) {
-        const { profile, photoUrlsByPostId } = migrateLegacyWall();
-        request.result.createObjectStore("wall").put({ profile, photoUrlsByPostId }, "current");
+        database.createObjectStore("wall").put({ profile: createProfile() }, "current");
         return;
       }
 
-      const store = request.transaction!.objectStore("wall");
+      const store = transaction.objectStore("wall");
       const saved = store.get("current");
+      function migratePosts(previousPosts: LegacyPostRow[], { profile, photoUrlsByPostId }: LegacyWallDetails) {
+        for (const post of previousPosts) {
+          const attachments = createPostImages(photoUrlsByPostId[post.id] ?? []);
+          for (const image of attachments) images.add(image);
+          posts.put({ ...post, image_paths: attachments.map(({ path }) => path) });
+        }
+        store.put({ profile }, "current");
+      }
+
       saved.onsuccess = () => {
-        const { posts: previousPosts, ...details } = oldVersion === 2 && saved.result
-          ? saved.result as LocalWall
-          : migrateLegacyWall(saved.result);
-        for (const post of previousPosts) posts.add(post);
-        store.put(details, "current");
+        if (oldVersion === 3) {
+          const details: LegacyWallDetails = saved.result ?? migrateLegacyWall();
+          const previous = posts.getAll();
+          previous.onsuccess = () => migratePosts(previous.result, details);
+        } else {
+          const previous = oldVersion === 2 && saved.result
+            ? saved.result as LegacyWallDetails & { posts: LegacyPostRow[] }
+            : migrateLegacyWall(saved.result);
+          migratePosts(previous.posts, previous);
+        }
       };
     };
     request.onsuccess = () => {
@@ -96,26 +135,35 @@ function updateDetails(store: IDBObjectStore, update: (details: WallDetails) => 
 }
 
 export function readWall() {
-  return transact<LocalWall>(["posts", "wall"], "readonly", (transaction, setResult) => {
+  return transact<LocalWall>(["posts", "wall", POST_IMAGES_STORE], "readonly", (transaction, setResult) => {
     const rows = transaction.objectStore("posts").getAll();
     const details = transaction.objectStore("wall").get("current");
-    details.onsuccess = () => {
+    const images = transaction.objectStore(POST_IMAGES_STORE).getAll();
+    images.onsuccess = () => {
       const posts = (rows.result as PostRow[]).sort((left, right) => {
         const leftTime = left.created_at === null ? -Infinity : Date.parse(left.created_at);
         const rightTime = right.created_at === null ? -Infinity : Date.parse(right.created_at);
         return rightTime - leftTime || right.id.localeCompare(left.id);
       });
-      setResult({ ...details.result, posts });
+      const imageUrlsByPath = Object.fromEntries(
+        (images.result as PostImage[]).map(({ path, dataUrl }) => [path, dataUrl]),
+      );
+      setResult({ ...details.result, posts, imageUrlsByPath });
     };
   });
 }
 
-export async function insertPost(input: PostInsert, photoUrls: string[] = []) {
+export async function insertPost(input: Omit<PostInsert, "image_paths">, photoUrls: string[] = []) {
+  if (photoUrls.length > POST_PHOTO_LIMIT) {
+    throw new Error(`Posts can have up to ${POST_PHOTO_LIMIT} photos.`);
+  }
+  const attachments = createPostImages(photoUrls);
   const post: PostRow = {
     id: input.id ?? crypto.randomUUID(),
     user_id: input.user_id ?? null,
     body: input.body ?? null,
     created_at: input.created_at === undefined ? new Date().toISOString() : input.created_at,
+    image_paths: attachments.map(({ path }) => path),
   };
   if (post.body !== null && countCharacters(post.body) > POST_LIMIT) {
     throw new Error(`Messages must be ${POST_LIMIT} characters or less.`);
@@ -124,13 +172,12 @@ export async function insertPost(input: PostInsert, photoUrls: string[] = []) {
     throw new Error("The post timestamp is invalid.");
   }
 
-  return transact<PostRow>(photoUrls.length ? ["posts", "wall"] : ["posts"], "readwrite", (transaction, setResult) => {
+  const stores = attachments.length ? ["posts", POST_IMAGES_STORE] : ["posts"];
+  return transact<PostRow>(stores, "readwrite", (transaction, setResult) => {
     transaction.objectStore("posts").add(post);
-    if (photoUrls.length) {
-      updateDetails(transaction.objectStore("wall"), (details) => ({
-        ...details,
-        photoUrlsByPostId: { ...details.photoUrlsByPostId, [post.id]: photoUrls },
-      }));
+    if (attachments.length) {
+      const images = transaction.objectStore(POST_IMAGES_STORE);
+      for (const image of attachments) images.add(image);
     }
     setResult(post);
   });
